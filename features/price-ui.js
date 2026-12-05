@@ -159,7 +159,7 @@
             const meta = cardMetaById.get(id);
             if (meta) {
               try {
-                runtime.priceLoader.loadCacheForCards([meta]);
+                runtime.priceLoader.loadCacheForCards([meta], { priority: true });
               } catch (error) {
                 reportError('prix visible', error);
               }
