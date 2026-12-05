@@ -19,7 +19,7 @@
       let bulkTotal = 0;
       let cooldownUntil = 0;
       let cooldownTimer = null;
-      const REQUEST_INTERVAL = 1000;
+      const REQUEST_INTERVAL = 500;
       const REQUEST_PACE_KEY = 'wm_avg_price_pace_v1';
       let lastRequestAt = 0;
 
