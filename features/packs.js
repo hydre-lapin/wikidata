@@ -9,7 +9,7 @@
         AUTO_OPEN_DEFAULT_MIN_MINUTES, AUTO_OPEN_DEFAULT_MAX_MINUTES,
         ALL_COLLECTION_KEY, cacheMemory, isPullsPage, isLastPullCardVisible,
         normalizeTitle, readLocalValue, writeLocalValue, storageGet, storageSet,
-        reportError, createSponsorNote
+        reportError
       } = runtime.core;
       const { formatAverage, chooseAverage } = runtime.priceUi;
 
@@ -441,7 +441,7 @@
           const cacheNote = document.createElement('div');
           cacheNote.className = 'wm-pulls-cache-note';
           cacheNote.textContent = 'Les prix moyens utilisés par les outils sont conservés dans le cache local.';
-          info.append(cacheNote, createSponsorNote());
+          info.append(cacheNote);
         }
 
         const pageSubtitle = [...header.children].find((el) => el.tagName === 'P');
@@ -849,7 +849,6 @@
       function handlePackOpened(cards) {
         if (!Array.isArray(cards) || !cards.length) return;
 
-        runtime.pullStats.recordPullStats(cards);
         mergePulledCardsIntoCollectionCache(cards);
 
         if (!runtime.settings.isEnabled('packRecap')) return;
@@ -896,7 +895,6 @@
         const packCards = Array.isArray(detail.cards) ? detail.cards : [];
         if (!packCards.length || openAllOpenedPacks <= previousOpenedPacks) return;
 
-        runtime.pullStats.recordPullStats(packCards);
         openAllSummaryCards.push(...packCards);
         mergePulledCardsIntoCollectionCache(packCards);
         // Sauvegarder à chaque paquet permet de retrouver la session après un rechargement.

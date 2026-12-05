@@ -1,77 +1,35 @@
 {
   "manifest_version": 3,
-  "name": "WikiMasters - Prix moyen collection",
-  "version": "4.29.1",
-  "description": "Outils WikiMasters configurables : familles de cartes, prix moyens, collection, échanges, paquets, cartes full-art et Wikipédia.",
-  "permissions": [
-    "clipboardWrite"
-  ],
-  "host_permissions": [
-    "https://www.wiki-masters.com/*",
-    "https://www.wikidata.org/*",
-    "https://query.wikidata.org/*",
-    "https://fr.wikipedia.org/*"
-  ],
+  "name": "WikiMasters — Prix et collection",
+  "version": "5.0.0",
+  "description": "Prix moyens de ta collection et du Marketplace, classement Plus chères avec chargement des prix, et récapitulatif après ouverture d’un paquet.",
+  "host_permissions": ["https://www.wiki-masters.com/*"],
   "browser_specific_settings": {
     "gecko": {
       "id": "wikimasters-tools@kzfamily",
-      "data_collection_permissions": {
-        "required": [
-          "none"
-        ]
-      }
+      "data_collection_permissions": { "required": ["none"] }
     }
   },
   "content_scripts": [
     {
-      "matches": [
-        "https://www.wiki-masters.com/*"
-      ],
-      "js": [
-        "bootstrap.js"
-      ],
-      "css": [
-        "styles.css",
-        "theme-tracker.css",
-        "my-bids.css"
-      ],
+      "matches": ["https://www.wiki-masters.com/*"],
+      "js": ["bootstrap.js"],
+      "css": ["styles.css"],
       "run_at": "document_start"
     }
   ],
   "web_accessible_resources": [
     {
       "resources": [
-        "bridge/core.js",
-        "bridge/collection.js",
-        "bridge/packs.js",
-        "bridge/intercept.js",
-        "bridge/marketplace.js",
-        "bridge/prices.js",
+        "bridge/core.js", "bridge/collection.js", "bridge/intercept.js",
+        "bridge/marketplace.js", "bridge/prices.js",
         "page-bridge.js",
-        "features/core.js",
-        "features/settings.js",
-        "features/image-resolver.js",
-        "features/price-ui.js",
-        "features/price-loader.js",
-        "features/card-extras.js",
-        "features/pull-stats.js",
-        "features/compact-mode.js",
-        "features/trades.js",
-        "features/modal-ui.js",
-        "features/packs.js",
-        "features/ranking.js",
-        "features/collection-bulk.js",
-        "features/extra-tools.js",
-        "features/theme-tracker.js",
-        "features/my-bids-logic.js",
-        "features/my-bids.js",
-        "features/app.js",
+        "features/core.js", "features/settings.js", "features/price-ui.js",
+        "features/price-loader.js", "features/modal-ui.js", "features/packs.js",
+        "features/ranking.js", "features/collection-bulk.js", "features/app.js",
         "content.js"
       ],
-      "matches": [
-        "https://www.wiki-masters.com/*"
-      ]
+      "matches": ["https://www.wiki-masters.com/*"]
     }
   ]
 }
-

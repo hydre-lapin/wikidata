@@ -1,52 +1,32 @@
 (() => {
   const registry = window.__wmBridgeFeatures ||= {};
-
   registry.bridgeIntercept = {
     create(runtime) {
       const {
         originalFetch, emitCollection, isMarketplaceDetailApi, isPacksOpenApi,
-        isTradesApi, isGlobalCardsApi, captureSupabaseRequest, captureGlobalCardsRequest,
-        getGlobalCollectionSummaryCardId, emitGlobalCollectionInspectedCard,
-        emitGlobalCatalogue, emitTrades, fetchTrades,
         emitMarketplaceDetail, emitPackOpened
       } = runtime.core;
 
-      window.fetch = (...args) => {
+      function observeResponse(response, url) {
+        if (!response?.ok || !url) return;
         try {
-          captureSupabaseRequest(args[0], args[1] || {});
-          captureGlobalCardsRequest(args[0], args[1] || {});
+          if (url.includes('/api/my-collection')) {
+            response.clone().json().then(emitCollection).catch(() => {});
+          } else if (isMarketplaceDetailApi(url)) {
+            response.clone().json().then(emitMarketplaceDetail).catch(() => {});
+          } else if (isPacksOpenApi(url)) {
+            response.clone().json().then(emitPackOpened).catch(() => {});
+          }
         } catch (_) {}
+      }
+
+      window.fetch = (...args) => {
         const input = args[0];
         const url = typeof input === 'string' ? input : input?.url;
-        const method = args[1]?.method || input?.method || 'GET';
-        const fetchPromise = url && isPacksOpenApi(url) && method.toUpperCase() === 'POST'
-          ? runtime.packs.withOpeningLock(() => originalFetch(...args))
-          : originalFetch(...args);
-
-        fetchPromise.then((response) => {
-          try {
-            if (!response.ok) return;
-            const input = args[0];
-            const url = typeof input === 'string' ? input : input?.url;
-            if (url && isGlobalCardsApi(url)) {
-              if (response.ok) {
-                response.clone().json().then(emitGlobalCatalogue).catch(() => {});
-                if (getGlobalCollectionSummaryCardId(url)) emitGlobalCollectionInspectedCard(url);
-              }
-            } else if (url && url.includes('/api/my-collection')) {
-              response.clone().json().then(emitCollection).catch(() => {});
-            } else if (url && isTradesApi(url)) {
-              response.clone().json().then(emitTrades).catch(() => {});
-            } else if (url && isMarketplaceDetailApi(url)) {
-              response.clone().json().then(emitMarketplaceDetail).catch(() => {});
-            } else if (url && isPacksOpenApi(url)) {
-              response.clone().json().then(emitPackOpened).catch(() => {});
-            }
-          } catch (_) {}
-        }).catch(() => {
+        const fetchPromise = originalFetch(...args);
+        fetchPromise.then((response) => observeResponse(response, url)).catch(() => {
           // Ne pas transformer une erreur réseau du site en erreur de l'extension.
         });
-
         return fetchPromise;
       };
 
@@ -54,54 +34,24 @@
       if (OriginalXHR) {
         const origOpen = OriginalXHR.prototype.open;
         const origSend = OriginalXHR.prototype.send;
-        const origSetRequestHeader = OriginalXHR.prototype.setRequestHeader;
-
         OriginalXHR.prototype.open = function(method, url, ...rest) {
           this.__wmUrl = typeof url === 'string' ? url : String(url || '');
-          this.__wmHeaders = {};
           return origOpen.call(this, method, url, ...rest);
         };
-
-        OriginalXHR.prototype.setRequestHeader = function(name, value) {
-          try {
-            this.__wmHeaders ||= {};
-            this.__wmHeaders[String(name)] = String(value);
-          } catch (_) {}
-          return origSetRequestHeader.call(this, name, value);
-        };
-
         OriginalXHR.prototype.send = function(...args) {
-          try {
-            captureSupabaseRequest(this.__wmUrl, { headers: this.__wmHeaders || {} });
-          } catch (_) {}
-          if (
-            this.__wmUrl &&
-            (
-              this.__wmUrl.includes('/api/my-collection') ||
-              isGlobalCardsApi(this.__wmUrl) ||
-              isTradesApi(this.__wmUrl) ||
-              isMarketplaceDetailApi(this.__wmUrl) ||
-              isPacksOpenApi(this.__wmUrl)
-            )
-          ) {
+          const url = this.__wmUrl;
+          if (url && (
+            url.includes('/api/my-collection') ||
+            isMarketplaceDetailApi(url) ||
+            isPacksOpenApi(url)
+          )) {
             this.addEventListener('load', () => {
               if (this.status < 200 || this.status >= 300) return;
               try {
                 const json = JSON.parse(this.responseText);
-                if (isGlobalCardsApi(this.__wmUrl)) {
-                  emitGlobalCatalogue(json);
-                  if (getGlobalCollectionSummaryCardId(this.__wmUrl)) {
-                    emitGlobalCollectionInspectedCard(this.__wmUrl);
-                  }
-                } else if (this.__wmUrl.includes('/api/my-collection')) {
-                  emitCollection(json);
-                } else if (isTradesApi(this.__wmUrl)) {
-                  emitTrades(json);
-                } else if (isMarketplaceDetailApi(this.__wmUrl)) {
-                  emitMarketplaceDetail(json);
-                } else if (isPacksOpenApi(this.__wmUrl)) {
-                  emitPackOpened(json);
-                }
+                if (url.includes('/api/my-collection')) emitCollection(json);
+                else if (isMarketplaceDetailApi(url)) emitMarketplaceDetail(json);
+                else if (isPacksOpenApi(url)) emitPackOpened(json);
               } catch (_) {}
             }, { once: true });
           }
@@ -112,45 +62,24 @@
       window.addEventListener('wm-average-load-all-collection', (event) => {
         const requestId = event.detail?.requestId;
         if (!requestId) return;
-
         const selectedRarities = Array.isArray(event.detail?.selectedRarities)
-          ? event.detail.selectedRarities
-          : [];
-
+          ? event.detail.selectedRarities : [];
         runtime.collection.fetchAllCollection(requestId, selectedRarities);
       });
-
       window.addEventListener('wm-average-load-tag-cards', (event) => {
         const { requestId, tagId } = event.detail || {};
-        if (!requestId || !tagId) return;
-        runtime.collection.fetchTagCards(requestId, String(tagId));
+        if (requestId && tagId) runtime.collection.fetchTagCards(requestId, String(tagId));
       });
-
       window.addEventListener('wm-average-load-starred-cards', (event) => {
         const requestId = event.detail?.requestId;
-        if (!requestId) return;
-        runtime.collection.fetchStarredCards(requestId);
+        if (requestId) runtime.collection.fetchStarredCards(requestId);
       });
-
       window.addEventListener('wm-average-load-tag-options', (event) => {
         const requestId = event.detail?.requestId;
-        if (!requestId) return;
-        runtime.collection.fetchTagOptions(requestId);
+        if (requestId) runtime.collection.fetchTagOptions(requestId);
       });
-
-      window.addEventListener('wm-average-open-all-packs', (event) => {
-        const requestId = event.detail?.requestId;
-        if (!requestId) return;
-        runtime.packs.openAllPacks(requestId);
-      });
-
-      window.addEventListener('wm-average-load-trades', () => {
-        fetchTrades();
-      });
-
 
       return {};
     }
   };
 })();
-
