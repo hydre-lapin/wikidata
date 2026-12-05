@@ -49,6 +49,7 @@
       window.addEventListener('wm-average-tag-cards', resolveBridgeRequest);
       window.addEventListener('wm-average-starred-cards', resolveBridgeRequest);
       window.addEventListener('wm-average-tag-options', resolveBridgeRequest);
+      window.addEventListener('wm-average-all-collection', resolveBridgeRequest);
 
       function humanElapsed(timestamp) {
         const minutes = Math.max(1, Math.round((Date.now() - timestamp) / 60000));
@@ -328,6 +329,7 @@
         // Cartes d'un filtre telles que renvoyées par le site : clé -> { state, rows }.
         const fetchedResults = new Map();
         const STARRED_KEY = '__starred__';
+        const NO_TAGS_KEY = '__without_tags__';
 
         const filters = document.createElement('div');
         filters.className = 'wm-ranking-filters';
@@ -351,6 +353,10 @@
         allTagsOption.value = '';
         allTagsOption.textContent = 'Toutes les étiquettes';
 
+        const noTagsOption = document.createElement('option');
+        noTagsOption.value = NO_TAGS_KEY;
+        noTagsOption.textContent = 'Sans étiquette';
+
         const fillTagOptions = () => {
           const selected = tagSelect.value;
           const options = [...knownTags.values()]
@@ -364,9 +370,9 @@
               return option;
             });
 
-          tagSelect.replaceChildren(allTagsOption, ...options);
-          tagSelect.value = knownTags.has(selected) ? selected : '';
-          tagSelect.hidden = knownTags.size === 0;
+          tagSelect.replaceChildren(allTagsOption, noTagsOption, ...options);
+          tagSelect.value = selected === NO_TAGS_KEY || knownTags.has(selected) ? selected : '';
+          tagSelect.hidden = false;
         };
 
         fillTagOptions();
@@ -574,11 +580,11 @@
           }).sort(byPriceThenTitle);
         };
 
-        const loadFetchedRows = (key, eventName, detail = {}) => {
+        const loadFetchedRows = (key, eventName, detail = {}, timeoutMs = 12000) => {
           if (fetchedResults.has(key)) return;
           fetchedResults.set(key, { state: 'loading' });
 
-          requestBridge(eventName, detail).then((response) => {
+          requestBridge(eventName, detail, timeoutMs).then((response) => {
             if (closed) return;
 
             fetchedResults.set(key, response.ok
@@ -598,12 +604,18 @@
           const starredOnly = starredInput.checked;
           const key = tagSelect.value;
           const tag = key ? knownTags.get(key) : null;
-          const filterActive = starredOnly || Boolean(tag);
+          const withoutTagsOnly = key === NO_TAGS_KEY;
+          const filterActive = starredOnly || Boolean(tag) || withoutTagsOnly;
 
           let pool = filterActive ? filterableRows : rankedRows;
           let result = null;
 
-          if (tag) {
+          if (withoutTagsOnly) {
+            loadFetchedRows(NO_TAGS_KEY, 'wm-average-load-all-collection', {}, 60000);
+            result = fetchedResults.get(NO_TAGS_KEY) || null;
+            const source = result?.state === 'ready' ? result.rows : filterableRows;
+            pool = source.filter(({ row }) => rowTags(row).length === 0);
+          } else if (tag) {
             if (tag.id) loadFetchedRows(key, 'wm-average-load-tag-cards', { tagId: tag.id });
             result = fetchedResults.get(key) || null;
 

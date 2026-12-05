@@ -849,6 +849,14 @@
       function handlePackOpened(cards) {
         if (!Array.isArray(cards) || !cards.length) return;
 
+        // Démarrer la récupération à la réception de la réponse du paquet, sans
+        // attendre que l'animation ait révélé toutes les cartes.
+        try {
+          runtime.priceLoader.loadCacheForCards(cards, { priority: true });
+        } catch (error) {
+          reportError('prix du paquet', error);
+        }
+
         mergePulledCardsIntoCollectionCache(cards);
 
         if (!runtime.settings.isEnabled('packRecap')) return;
@@ -859,12 +867,7 @@
         };
         packRecapDismissed = false;
 
-        try {
-          runtime.priceLoader.loadCacheForCards(cards);
-          renderPackRecap();
-        } catch (error) {
-          reportError('paquet', error);
-        }
+        renderPackRecap();
       }
 
 

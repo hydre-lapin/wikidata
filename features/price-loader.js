@@ -32,10 +32,11 @@
         runtime.collectionBulk?.updateBulkProgress(bulkTotal, bulkPendingIds.size);
       }
 
-      function loadCacheForCards(cards, { forceRarities = null, markBulk = false } = {}) {
+      function loadCacheForCards(cards, { forceRarities = null, markBulk = false, priority = false } = {}) {
         registerCards(cards);
         cards = [...new Map(cards.filter((card) => card?.id && card?.title).map((card) => [card.id, card])).values()];
 
+        const priorityIds = [];
         for (const card of cards) {
           const forceCard = Boolean(forceRarities?.has(card.rarity));
           if (forceCard) cacheMemory.delete(card.id);
@@ -64,9 +65,14 @@
           } else {
             cacheMemory.delete(id);
             if (markBulk) bulkPendingIds.add(id);
-            enqueue(id);
+            if (priority) priorityIds.push(id);
+            else enqueue(id);
           }
         }
+
+        // Les paquets viennent d'être ouverts : mettre leurs prix en tête de file
+        // permet de les charger pendant que les cartes sont encore affichées.
+        for (const id of priorityIds.reverse()) enqueue(id, true);
 
         if (markBulk) notifyBulkProgress();
         pumpQueue();
@@ -77,14 +83,25 @@
         }
       }
 
-      function enqueue(id) {
+      function enqueue(id, priority = false) {
         const memoryEntry = cacheMemory.get(id);
 
         if (memoryEntry && isCacheEntryValid(memoryEntry)) return;
         if (memoryEntry) cacheMemory.delete(id);
 
-        if (queuedIds.has(id) || inFlightIds.has(id)) return;
-        queued.push(id);
+        if (queuedIds.has(id)) {
+          if (priority) {
+            const queuedIndex = queued.indexOf(id);
+            if (queuedIndex >= 0) {
+              queued.splice(queuedIndex, 1);
+              queued.unshift(id);
+            }
+          }
+          return;
+        }
+        if (inFlightIds.has(id)) return;
+        if (priority) queued.unshift(id);
+        else queued.push(id);
         queuedIds.add(id);
       }
 
