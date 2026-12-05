@@ -20,7 +20,13 @@
       let cooldownUntil = 0;
       let cooldownTimer = null;
       const REQUEST_INTERVAL = 5000;
+      const REQUEST_PACE_KEY = 'wm_avg_price_pace_v1';
       let lastRequestAt = 0;
+
+      function getSharedRequestPace() {
+        const pace = storageGet(REQUEST_PACE_KEY)[REQUEST_PACE_KEY];
+        return pace && typeof pace === 'object' ? pace : {};
+      }
 
       function notifyBulkProgress() {
         runtime.collectionBulk?.updateBulkProgress(bulkTotal, bulkPendingIds.size);
@@ -84,7 +90,13 @@
 
       function pumpQueue() {
         const now = Date.now();
-        const nextRequestAt = Math.max(cooldownUntil, lastRequestAt + REQUEST_INTERVAL);
+        const sharedPace = getSharedRequestPace();
+        const nextRequestAt = Math.max(
+          cooldownUntil,
+          lastRequestAt + REQUEST_INTERVAL,
+          (Number(sharedPace.lastRequestAt) || 0) + REQUEST_INTERVAL,
+          Number(sharedPace.cooldownUntil) || 0
+        );
         if (now < nextRequestAt) {
           if (!cooldownTimer) cooldownTimer = setTimeout(() => {
             cooldownTimer = null;
@@ -102,6 +114,7 @@
 
           if (inFlightIds.has(id)) continue;
           lastRequestAt = Date.now();
+          storageSet({ [REQUEST_PACE_KEY]: { ...getSharedRequestPace(), lastRequestAt } });
           requestAverage(id);
         }
       }
@@ -148,6 +161,12 @@
 
         if (detail.rateLimited) {
           cooldownUntil = Math.max(cooldownUntil, Date.now() + entry.retryAfterMs);
+          storageSet({
+            [REQUEST_PACE_KEY]: {
+              ...getSharedRequestPace(),
+              cooldownUntil
+            }
+          });
         }
         cacheMemory.set(id, entry);
         storageSet({ [cacheKey(id)]: entry });
@@ -190,4 +209,5 @@
     }
   };
 })();
+
 
