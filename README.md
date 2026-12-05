@@ -7,7 +7,7 @@ Version locale de [WikiMastersTools-kzfamily](https://github.com/qkerman/WikiMas
 - Classement Plus chères avec chargement des prix de la collection.
 - Récapitulatif des prix après l’ouverture d’un paquet.
 
-Les ventes récentes renvoyées par WikiMasters sont moyennées par rareté. Les prix se chargent progressivement, à raison d’une requête toutes les cinq secondes, avec une cadence partagée entre les onglets.
+Les ventes récentes renvoyées par WikiMasters sont moyennées par rareté. Les prix se chargent progressivement, à raison d’une requête toutes les deux secondes, avec une cadence partagée entre les onglets et une pause automatique si le serveur limite les demandes.
 
 ## Installation dans Firefox
 
