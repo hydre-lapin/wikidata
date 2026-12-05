@@ -82,6 +82,17 @@
         }
       }
 
+      function isMarketplaceMineApi(url) {
+        try {
+          const parsed = new URL(url, location.origin);
+          return parsed.origin === location.origin &&
+            parsed.pathname === '/api/marketplace' &&
+            parsed.searchParams.get('mine') === '1';
+        } catch (_) {
+          return false;
+        }
+      }
+
       function isPacksOpenApi(url) {
         try {
           const parsed = new URL(url, location.origin);
@@ -363,6 +374,34 @@
         }));
       }
 
+      function emitMostRecentWonAuctionCard(json) {
+        const won = Array.isArray(json?.won) ? json.won : [];
+        const cards = won.map((auction, index) => {
+          const card = auction?.card;
+          const id = auction?.card_id || card?.id;
+          const title = card?.wikipedia_title;
+          if (!id || !title) return null;
+          return {
+            index,
+            settledAt: Date.parse(auction?.settled_at || auction?.end_at || auction?.updated_at) || 0,
+            card: {
+              id,
+              title,
+              rarity: auction?.snapshot_rarity || card?.rarity || null,
+              imageUrl: card?.image_url || null,
+              wikipediaUrl: card?.wikipedia_url || null,
+              count: 1
+            }
+          };
+        }).filter(Boolean);
+        if (!cards.length) return;
+
+        cards.sort((a, b) => b.settledAt - a.settledAt || a.index - b.index);
+        window.dispatchEvent(new CustomEvent('wm-average-won-auction-card', {
+          detail: { card: cards[0].card }
+        }));
+      }
+
       async function fetchJsonRetry(url, options = {}, {
         label = 'Requête',
         maxAttempts = 3,
@@ -411,13 +450,13 @@
       return {
         originalFetch, MAX_COLLECTION_PAGES, MAX_BULK_PACKS, RARITY_ORDER,
         MARKETPLACE_MINE_CACHE_TTL, mapTags, mapEntry, extractCards, emitCollection,
-        isMarketplaceDetailApi, isPacksOpenApi, isTradesApi,
+        isMarketplaceDetailApi, isMarketplaceMineApi, isPacksOpenApi, isTradesApi,
         isSupabaseRestApi, captureSupabaseRequest, getSupabaseRequestTemplate,
         isGlobalCardsApi, captureGlobalCardsRequest, getGlobalCardsRequestTemplate,
         extractGlobalCards, emitGlobalCatalogue,
         getGlobalCollectionSummaryCardId, emitGlobalCollectionInspectedCard,
         mapPackCards, emitPackOpened, mapTrade, emitTrades, fetchTrades,
-        emitMarketplaceDetail, fetchJsonRetry
+        emitMarketplaceDetail, emitMostRecentWonAuctionCard, fetchJsonRetry
       };
     }
   };

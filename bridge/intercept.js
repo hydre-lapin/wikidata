@@ -3,8 +3,9 @@
   registry.bridgeIntercept = {
     create(runtime) {
       const {
-        originalFetch, emitCollection, isMarketplaceDetailApi, isPacksOpenApi,
-        emitMarketplaceDetail, emitPackOpened
+        originalFetch, emitCollection, isMarketplaceDetailApi, isMarketplaceMineApi,
+        isPacksOpenApi, emitMarketplaceDetail, emitMostRecentWonAuctionCard,
+        emitPackOpened
       } = runtime.core;
 
       function observeResponse(response, url) {
@@ -12,6 +13,8 @@
         try {
           if (url.includes('/api/my-collection')) {
             response.clone().json().then(emitCollection).catch(() => {});
+          } else if (isMarketplaceMineApi(url)) {
+            response.clone().json().then(emitMostRecentWonAuctionCard).catch(() => {});
           } else if (isMarketplaceDetailApi(url)) {
             response.clone().json().then(emitMarketplaceDetail).catch(() => {});
           } else if (isPacksOpenApi(url)) {
@@ -42,6 +45,7 @@
           const url = this.__wmUrl;
           if (url && (
             url.includes('/api/my-collection') ||
+            isMarketplaceMineApi(url) ||
             isMarketplaceDetailApi(url) ||
             isPacksOpenApi(url)
           )) {
@@ -50,6 +54,7 @@
               try {
                 const json = JSON.parse(this.responseText);
                 if (url.includes('/api/my-collection')) emitCollection(json);
+                else if (isMarketplaceMineApi(url)) emitMostRecentWonAuctionCard(json);
                 else if (isMarketplaceDetailApi(url)) emitMarketplaceDetail(json);
                 else if (isPacksOpenApi(url)) emitPackOpened(json);
               } catch (_) {}

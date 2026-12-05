@@ -125,7 +125,7 @@
           return;
         }
 
-        badge.title = 'Prix moyen des ventes (cache 24 h)';
+        badge.title = 'Prix moyen hebdomadaire des ventes (cache 24 h)';
         const average = chooseAverage(cacheEntry, card, getRarityFromCard(card) || cardMetaById.get(id)?.rarity || null);
 
         if (average == null) {
@@ -470,6 +470,18 @@
           renderVisibleCollectionCards();
         } catch (error) {
           reportError('cache', error);
+        }
+      });
+
+      window.addEventListener('wm-average-won-auction-card', (event) => {
+        const card = event.detail?.card;
+        if (!card?.id || !card?.title) return;
+
+        try {
+          registerCards([card]);
+          runtime.priceLoader.loadCacheForCards([card], { priority: true });
+        } catch (error) {
+          reportError('prix de l’enchère gagnée', error);
         }
       });
 

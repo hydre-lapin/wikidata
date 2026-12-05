@@ -7,8 +7,8 @@
       const ERROR_CACHE_TTL = 60 * 1000;
       const CACHE_CLEANUP_INTERVAL = 24 * 60 * 60 * 1000;
       const CACHE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
-      const CACHE_CLEANUP_KEY = 'wm_avg_cache_cleanup_v1';
-      const CACHE_PREFIX = 'wm_avg_v4_';
+      const CACHE_CLEANUP_KEY = 'wm_avg_cache_cleanup_v2';
+      const CACHE_PREFIX = 'wm_avg_v5_';
       // L'API du Marketplace limite les rafales de consultations de ventes.
       // La file des prix reste donc séquentielle et temporisée.
       const MAX_CONCURRENT = 1;
@@ -155,7 +155,7 @@
             const key = localStorage.key(index);
             if (!key) continue;
 
-            if (/^wm_avg_v[123]_/.test(key)) {
+            if (/^wm_avg_v[1-4]_/.test(key)) {
               keysToRemove.push(key);
               continue;
             }
