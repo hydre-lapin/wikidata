@@ -39,19 +39,40 @@
               }
             } else {
               const json = await response.json();
-              if (!json?.summary || typeof json.summary !== 'object' || Array.isArray(json.summary)) {
-                throw new Error('Résumé des ventes invalide');
-              }
               const averages = {};
+              const rarities = ['L', 'UR', 'SR', 'R', 'PC', 'C'];
 
-              if (json?.summary && typeof json.summary === 'object') {
+              if (json?.summary && typeof json.summary === 'object' && !Array.isArray(json.summary)) {
                 for (const [rarity, value] of Object.entries(json.summary)) {
-                  if (value && ['L', 'UR', 'SR', 'R', 'PC', 'C'].includes(rarity) &&
+                  if (value && rarities.includes(rarity) &&
                       (typeof value.average === 'number' || (typeof value.average === 'string' && value.average.trim() !== '')) &&
                       Number.isFinite(Number(value.average)) && Number(value.average) >= 0) {
                     averages[rarity] = Number(value.average);
                   }
                 }
+              } else if (Array.isArray(json?.recent)) {
+                const totals = new Map();
+
+                for (const sale of json.recent) {
+                  const rarity = sale?.rarity;
+                  const price = sale?.final_price;
+                  if (!rarities.includes(rarity) ||
+                      !((typeof price === 'number' || (typeof price === 'string' && price.trim() !== '')) &&
+                        Number.isFinite(Number(price)) && Number(price) >= 0)) {
+                    continue;
+                  }
+
+                  const total = totals.get(rarity) || { sum: 0, count: 0 };
+                  total.sum += Number(price);
+                  total.count += 1;
+                  totals.set(rarity, total);
+                }
+
+                for (const [rarity, total] of totals) {
+                  averages[rarity] = total.sum / total.count;
+                }
+              } else {
+                throw new Error('Format des ventes invalide');
               }
 
               window.dispatchEvent(new CustomEvent('wm-average-response', {
